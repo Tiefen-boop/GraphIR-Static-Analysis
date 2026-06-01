@@ -72,6 +72,20 @@ inferred_type(array, $Array(element_type)) :-
     edge(store, value, _, "value"),
     inferred_type(value, element_type).
 
+// ─── Mutation analysis ────────────────────────────────────────────────────────
+
+// An array parameter is considered mutated if there exists a Store vertex whose
+// object may refer to that parameter (directly or transitively through calls).
+.decl array_param_mutated(function: symbol, param_index: symbol)
+
+array_param_mutated(function, index) :-
+    function_parameter(function, param, index),
+    vertex(store, "Store", _, _),
+    edge(store, obj_ref, _, "object"),
+    may_refer_to(obj_ref, param).
+
+// ─── Typed arrays ─────────────────────────────────────────────────────────────
+
 .decl typed_array(name: symbol, type: irType<>)
 typed_array("Int8Array", $Array($Integer())).
 typed_array("Uint8Array", $Array($Integer())).
