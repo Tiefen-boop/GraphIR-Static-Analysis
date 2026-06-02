@@ -11,3 +11,4 @@
 .output full_type
 .output graph_transformation
 .output global_variable
+.output array_param_mutated

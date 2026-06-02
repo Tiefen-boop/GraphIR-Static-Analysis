@@ -72,6 +72,46 @@ inferred_type(array, $Array(element_type)) :-
     edge(store, value, _, "value"),
     inferred_type(value, element_type).
 
+// ─── Mutation analysis ────────────────────────────────────────────────────────
+
+// loaded_from_param(vertex, param) — vertex is a Load (at any nesting depth)
+// whose containing object may_refer_to param.
+// This captures nested mutations like board[x][y] = i where the Store's object
+// is board[x] (a Load), not board itself.
+.decl loaded_from_param(vertex: number, param: number)
+
+// Base case: load directly from something that may_refer_to param.
+loaded_from_param(load, param) :-
+    vertex(load, "Load", _, _),
+    edge(load, container_ref, _, "object"),
+    may_refer_to(container_ref, param).
+
+// Recursive case: load from a container that was itself loaded from param.
+loaded_from_param(load, param) :-
+    vertex(load, "Load", _, _),
+    edge(load, container_ref, _, "object"),
+    loaded_from_param(container_ref, param).
+
+// An array parameter is considered mutated if there exists a Store vertex whose
+// object may refer to that parameter directly, or was loaded from it (any depth).
+.decl array_param_mutated(function: symbol, param_index: symbol)
+
+// Direct mutation: arr[i] = value.
+array_param_mutated(function, index) :-
+    function_parameter(function, param, index),
+    vertex(store, "Store", _, _),
+    edge(store, obj_ref, _, "object"),
+    may_refer_to(obj_ref, param).
+
+// Nested mutation: arr[i][j] = value (or deeper).
+array_param_mutated(function, index) :-
+    function_parameter(function, param, index),
+    vertex(store, "Store", _, _),
+    edge(store, obj_ref, _, "object"),
+    loaded_from_param(obj_ref, param).
+
+// ─── Typed arrays ─────────────────────────────────────────────────────────────
+
 .decl typed_array(name: symbol, type: irType<>)
 typed_array("Int8Array", $Array($Integer())).
 typed_array("Uint8Array", $Array($Integer())).
